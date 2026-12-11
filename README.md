@@ -1,4 +1,4 @@
-<h1 align="center">IZERE Shema Leandre </h1>
+<h1 align="center"> Shema Leandre </h1>
 <h3 align="center">  Software Engineer </h3>
 
 ---
@@ -6,13 +6,6 @@
 ###  Hi, I'm Shema Leandre  
 A passionate **Software Engineer & Entrepreneur** with a strong vision of building transformative solutions that drive impact.  
 I thrive on creating innovative products for **teams, clients, and personal growth**, blending technical expertise with leadership to deliver excellence.
-
----
-
-
-###  Explore My Work
--  Portfolio: [shemaleandre.vercel.app](https://shemaleandre.vercel.app)  
--  Showcasing impactful projects and groundbreaking ideas.  
 
 ---
 
