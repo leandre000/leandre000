@@ -19,6 +19,10 @@ jobs:
           SITE: ${{ matrix.site }}
         run: |
           npm install --no-save --ignore-scripts --no-audit lighthouse@13.9.1
+          # Initialize the runner's font cache and Chrome on a blank page.
+          # Each measured navigation still uses a new profile with no site data.
+          fc-cache
+          google-chrome --headless --user-data-dir="$RUNNER_TEMP/chrome-preflight" --dump-dom about:blank
           for i in {1..5}; do
             ./node_modules/.bin/lighthouse "https://$SITE.vercel.app/" --quiet --chrome-flags="--headless" --output=json --output-path=./report.json --only-categories=performance,accessibility,best-practices,seo
             node <<'NODE'
@@ -27,6 +31,8 @@ jobs:
             const scores=Object.values(r.categories).map(c=>Math.round(c.score*100))
             const metrics=['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift'].map(k=>r.audits[k].displayValue)
             console.log('MOBILE',process.env.SITE,...scores,...metrics)
+            for(const task of r.audits['long-tasks']?.details?.items || []) console.log('TASK',task.url,Math.round(task.duration))
+            for(const item of r.audits['mainthread-work-breakdown']?.details?.items || []) console.log('CPU',item.group,Math.round(item.duration))
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, scores.join(' / ')+' (performance, accessibility, best practices, SEO)'+String.fromCharCode(10,10))
             for(const [id,a] of Object.entries(r.audits)) if(a.score!=null&&a.score<0.9) console.log('REVIEW',id,a.displayValue||'')
             require('fs').appendFileSync('scores.txt',scores[0]+'\n')
