@@ -11,7 +11,7 @@ jobs:
       matrix:
         site: [leandre-shema, shemaleandre]
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Measure five fresh mobile navigations
@@ -27,6 +27,7 @@ jobs:
             const scores=Object.values(r.categories).map(c=>Math.round(c.score*100))
             const metrics=['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift'].map(k=>r.audits[k].displayValue)
             console.log('MOBILE',process.env.SITE,...scores,...metrics)
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, scores.join(' / ')+' (performance, accessibility, best practices, SEO)'+String.fromCharCode(10,10))
             for(const [id,a] of Object.entries(r.audits)) if(a.score!=null&&a.score<0.9) console.log('REVIEW',id,a.displayValue||'')
             require('fs').appendFileSync('scores.txt',scores[0]+'\n')
           NODE
@@ -79,6 +80,6 @@ jobs:
               public={u for u in all_links if re.fullmatch(r'https://(?:[a-z0-9-]+\.(?:vercel\.app|onrender\.com)|guestroll\.pro|rizeup\.neurolab\.cc|(?:www|healtlink)\.echo-solution\.com|github\.com/leandre000/[a-zA-Z0-9_.-]+)(?:/sign-in|/)?',u)}
               print('Checking',len(cases),'case studies and',len(public),'destinations')
               results=list(pool.map(check,sorted(public)))
-              assert len(public)>=17 and all(results)
+              assert len(public)>=28 and all(results)
           PY
 
