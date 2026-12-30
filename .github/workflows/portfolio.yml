@@ -29,7 +29,7 @@ jobs:
             console.log('MOBILE',process.env.SITE,...scores,...metrics)
             for(const [id,a] of Object.entries(r.audits)) if(a.score!=null&&a.score<0.9) console.log('REVIEW',id,a.displayValue||'')
             require('fs').appendFileSync('scores.txt',scores[0]+'\n')
-            NODE
+          NODE
           done
           median=$(sort -n scores.txt | sed -n '3p')
           echo "Median mobile performance for $SITE is $median/100" >> "$GITHUB_STEP_SUMMARY"
@@ -81,3 +81,4 @@ jobs:
               results=list(pool.map(check,sorted(public)))
               assert len(public)>=17 and all(results)
           PY
+
