@@ -1,0 +1,83 @@
+name: Public portfolio checks
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [leandre-shema, shemaleandre]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Measure five fresh mobile navigations
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          npm install --no-save --ignore-scripts --no-audit lighthouse@13.9.1
+          for i in {1..5}; do
+            ./node_modules/.bin/lighthouse "https://$SITE.vercel.app/" --quiet --chrome-flags="--headless" --output=json --output-path=./report.json --only-categories=performance,accessibility,best-practices,seo
+            node <<'NODE'
+            const r=require('./report.json')
+            if (r.runtimeError || new URL(r.finalDisplayedUrl).hostname!==process.env.SITE+'.vercel.app') throw Error('Navigation failed')
+            const scores=Object.values(r.categories).map(c=>Math.round(c.score*100))
+            const metrics=['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift'].map(k=>r.audits[k].displayValue)
+            console.log('MOBILE',process.env.SITE,...scores,...metrics)
+            for(const [id,a] of Object.entries(r.audits)) if(a.score!=null&&a.score<0.9) console.log('REVIEW',id,a.displayValue||'')
+            require('fs').appendFileSync('scores.txt',scores[0]+'\n')
+            NODE
+          done
+          median=$(sort -n scores.txt | sed -n '3p')
+          echo "Median mobile performance for $SITE is $median/100" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$SITE" == "shemaleandre" ]]; then test "$median" -ge 95; else test "$median" -ge 90; fi
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check published project destinations anonymously
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.parse import urlparse
+          from urllib.request import urlopen, Request
+          from urllib.error import HTTPError
+          import re
+          root='https://leandre-shema.vercel.app'
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links=set()
+              def handle_starttag(self, tag, attrs):
+                  if tag=='a':
+                      self.links.add(dict(attrs).get('href',''))
+          def read(url):
+              with urlopen(Request(url,headers={'User-Agent':'PortfolioLinkCheck/1.0'}), timeout=80) as r:
+                  return r.status,r.geturl(),r.read(2000000).decode('utf-8','replace')
+          def links(path):
+              page=Page()
+              page.feed(read(root+path)[2])
+              return page.links
+          def check(url):
+              try:
+                  status,final,html=read(url)
+                  title=re.search(r'<title[^>]*>([^<]*)',html,re.I)
+                  print('DESTINATION',url,status,urlparse(final).hostname,ascii(title[1][:76]) if title else '-',flush=True)
+                  return status==200 and bool(html.strip())
+              except Exception as exc:
+                  print('DESTINATION',url,getattr(exc,'code',type(exc).__name__),flush=True)
+                  return False
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              index=links('/work')
+              cases={p for p in index if re.fullmatch('/work/[a-z0-9-]+',p)}
+              assert len(cases)>=17
+              all_links=index.union(*pool.map(links,cases))
+              public={u for u in all_links if re.fullmatch(r'https://(?:[a-z0-9-]+\.(?:vercel\.app|onrender\.com)|guestroll\.pro|rizeup\.neurolab\.cc|(?:www|healtlink)\.echo-solution\.com|github\.com/leandre000/[a-zA-Z0-9_.-]+)(?:/sign-in|/)?',u)}
+              print('Checking',len(cases),'case studies and',len(public),'destinations')
+              results=list(pool.map(check,sorted(public)))
+              assert len(public)>=17 and all(results)
+          PY
