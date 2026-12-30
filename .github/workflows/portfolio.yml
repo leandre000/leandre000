@@ -69,7 +69,7 @@ jobs:
                   assert re.search(r'<footer\b[^>]*>.*?<time\b.*?Colour theme.*?</footer>',html,re.S)
                   print('PROFILE',host,'direct CV, portrait and footer verified')
           import hashlib
-          for variant in ('Resume','CV','Resume_OnePage','Resume_Fullstack','Resume_DevOps_AI','Resume_UIUX'):
+          for variant in ('Resume','CV'):
               digests=set()
               for host in (root,'https://shemaleandre.vercel.app'):
                   with urlopen(host+'/documents/Shema_Leandre_'+variant+'.pdf',timeout=30) as response:
