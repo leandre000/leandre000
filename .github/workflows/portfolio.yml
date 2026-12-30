@@ -57,6 +57,17 @@ jobs:
           from urllib.error import HTTPError
           import re
           root='https://leandre-shema.vercel.app'
+          import hashlib
+          for variant in ('Resume','CV','Resume_OnePage','Resume_Fullstack','Resume_DevOps_AI','Resume_UIUX'):
+              digests=set()
+              for host in (root,'https://shemaleandre.vercel.app'):
+                  with urlopen(host+'/documents/Shema_Leandre_'+variant+'.pdf',timeout=30) as response:
+                      pdf=response.read()
+                      assert response.status==200 and response.headers.get_content_type()=='application/pdf'
+                      assert pdf.startswith(b'%PDF-') and len(pdf)>10000 and pdf.rstrip().endswith(b'%%EOF')
+                      digests.add(hashlib.sha256(pdf).hexdigest())
+              assert len(digests)==1, variant
+              print('PDF',variant,len(pdf),digests.pop())
           class Page(HTMLParser):
               def __init__(self):
                   super().__init__()
