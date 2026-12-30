@@ -69,7 +69,14 @@ jobs:
                   assert re.search(r'<footer\b[^>]*>.*?<time\b.*?Colour theme.*?</footer>',html,re.S)
                   print('PROFILE',host,'direct CV, portrait and footer verified')
           import hashlib
-          for variant in ('Resume','CV'):
+          for host in (root,'https://shemaleandre.vercel.app'):
+              try:
+                  with urlopen(host+'/documents/Shema_Leandre_Resume.pdf',timeout=30) as res:
+                      raise AssertionError('Resume unexpectedly available')
+              except HTTPError as e:
+                  assert e.code == 404
+                  print('RETIRED',host,e.code)
+          for variant in ('CV',):
               digests=set()
               for host in (root,'https://shemaleandre.vercel.app'):
                   with urlopen(host+'/documents/Shema_Leandre_'+variant+'.pdf',timeout=30) as response:
