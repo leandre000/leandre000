@@ -57,6 +57,17 @@ jobs:
           from urllib.error import HTTPError
           import re
           root='https://leandre-shema.vercel.app'
+          import socket
+          for host in ('shemaleandre.vercel.app', 'leandre-shema.vercel.app'):
+              print('DNS',host,socket.gethostbyname_ex(host)[2])
+              with urlopen('https://'+host+'/',timeout=30) as response:
+                  html=response.read().decode()
+                  assert response.status == 200
+                  assert re.search(r'<a\b[^>]*download[^>]*href="/documents/Shema_Leandre_CV.pdf"',html)
+                  assert 'Request CV' not in html and 'Support my work' not in html
+                  assert 'portrait=1' in html
+                  assert re.search(r'<footer\b[^>]*>.*?<time\b.*?Colour theme.*?</footer>',html,re.S)
+                  print('PROFILE',host,'direct CV, portrait and footer verified')
           import hashlib
           for variant in ('Resume','CV','Resume_OnePage','Resume_Fullstack','Resume_DevOps_AI','Resume_UIUX'):
               digests=set()
