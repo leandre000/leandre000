@@ -1,0 +1,80 @@
+name: Official portfolio browser checks
+on:
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: Send one delivery test to the portfolio owner
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check live controls, downloads and destinations
+        env:
+          SEND_TEST: ${{ inputs.send_test }}
+        run: |
+          npm install --no-save --ignore-scripts --no-audit playwright-core@1.57.0
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import assert from 'node:assert/strict'
+          const browser=await chromium.launch({channel:'chrome'})
+          try {
+            const base='https://shemaleandre.vercel.app'
+            const p=await browser.newPage({viewport:{width:390,height:844}})
+            p.setDefaultTimeout(15000)
+            const errors=[]
+            p.on('pageerror',e=>errors.push(e.message))
+            assert.equal((await p.goto(base)).status(),200)
+            for(const label of ['full-stack developer','UI/UX designer','DevOps and AI engineer']){
+              await p.locator('button.role').click()
+              assert.equal(await p.locator('button.role span').first().textContent(),label)
+            }
+            for(const mode of ['Light','Dark','System']){
+              const button=p.getByRole('button',{name:mode,exact:true})
+              await button.click()
+              assert.equal(await button.getAttribute('aria-pressed'),'true')
+            }
+            for(const item of await p.locator('summary').all()){
+              await item.click()
+              assert(await item.evaluate(el=>el.parentNode.open))
+              await item.click()
+            }
+            for(const a of await p.locator('a[download]').all()){
+              const [file]=await Promise.all([p.waitForEvent('download'),a.click()])
+              assert.equal(await file.failure(),null)
+              console.log('PDF',file.suggestedFilename())
+            }
+            for(const a of await p.locator('a[href^="#"]').all()){
+              await a.focus()
+              await a.press('Enter')
+              assert.equal(new URL(p.url()).hash,await a.getAttribute('href'))
+            }
+            const email=(await p.locator('a[href^="mailto:"]').getAttribute('href')).slice(7)
+            assert.match(email,/^[^@ ]+@[^@ ]+$/)
+            assert.deepEqual(errors,[])
+            console.log('CONTROLS',await p.locator('summary').count(),'disclosures, role, themes, downloads, anchors and email passed')
+            if(process.env.SEND_TEST==='true'){
+              await p.locator('input[name=name]').fill('Portfolio QA')
+              await p.locator('input[name=email]').fill(email)
+              await p.locator('textarea').fill('Official portfolio delivery check '+process.env.GITHUB_RUN_ID+'. No reply needed.')
+              const [res]=await Promise.all([p.waitForResponse(r=>r.url()===base+'/api/contact'),p.locator('button[type=submit]').click()])
+              console.log('MAIL',res.status())
+              assert.equal(res.status(),200)
+              await p.getByText('Thank you. Your message was sent.').waitFor()
+            }
+            const urls=[...new Set(await p.locator('a[href^="https://"]').evaluateAll(els=>els.map(a=>a.href)))]
+            let failed=0
+            for(let i=0;i<urls.length;i+=3)await Promise.all(urls.slice(i,i+3).map(async url=>{
+              const status=await p.request.get(url,{timeout:55000}).then(r=>r.status()).catch(()=>0)
+              console.log('LINK',status,url)
+              if(status!==200)failed++
+            }))
+            assert.equal(failed,0)
+          } finally { await browser.close() }
+          JS
