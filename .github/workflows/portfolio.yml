@@ -34,7 +34,9 @@ jobs:
           done
           median=$(sort -n scores.txt | sed -n '3p')
           echo "Median mobile performance for $SITE is $median/100" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$SITE" == "shemaleandre" ]]; then test "$median" -ge 95; else test "$median" -ge 90; fi
+          minimum=$(sort -n scores.txt | head -1)
+          echo "Minimum mobile performance for $SITE is $minimum/100" >> "$GITHUB_STEP_SUMMARY"
+          test "$minimum" -ge 95
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -82,4 +84,3 @@ jobs:
               results=list(pool.map(check,sorted(public)))
               assert len(public)>=28 and all(results)
           PY
-
